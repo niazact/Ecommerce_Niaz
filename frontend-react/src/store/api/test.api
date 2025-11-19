@@ -1,0 +1,84 @@
+export const itemsApi = createApi({
+  reducerPath: 'itemsApi',
+  baseQuery: fetchBaseQuery({
+    baseUrl: 'http://localhost:8000/api/',
+    credentials: 'include',
+    prepareHeaders: async (headers, { getState }) => {
+      const token = getState().auth.token;
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      const method = headers.get('method') || getState().api?.queries?.method || '';
+      if (['POST', 'PATCH'].includes(method.toUpperCase())) {
+        try {
+          const response = await fetch('http://localhost:8000/api/get-csrf-token/', {
+            method: 'GET',
+            credentials: 'include',
+          });
+          const data = await response.json();
+          if (data.csrfToken) {
+            headers.set('X-CSRFToken', data.csrfToken);
+            document.cookie = `csrftoken=${data.csrfToken}; path=/; SameSite=Lax`;
+          } else {
+            console.error('No CSRF token in response:', data);
+          }
+        } catch (err) {
+          console.error('Failed to fetch CSRF token:', err);
+        }
+      }
+      return headers;
+    },
+  }),
+  tagTypes: ['Items'],
+  endpoints: (builder) => ({
+    getItems: builder.query({
+      query: () => 'products/',
+      providesTags: ['Items'],
+    }),
+    getItemById: builder.query({
+      query: (id) => `products/${id}/`,
+      providesTags: ['Items'],
+    }),
+
+    createProduct: builder.mutation({
+      query: (formData) => ({
+        url: 'products/add/',
+        method: 'POST',
+        body: formData,
+      }),
+      invalidatesTags: ['Items'],
+
+    }),
+
+    // DELETE ById
+    deleteProductById: builder.mutation({
+      query: (id) => ({
+        url: `products/remove/${id}/`,
+        method: 'DELETE',
+        body: id,
+      }),
+      invalidatesTags: ['Items'],
+    }),
+
+    // UPDATE Byid
+    updateItemById: builder.mutation({
+      query: ({ formData, id }) => ({
+        url: `products/update/${id}/`,
+        method: 'PATCH',
+        body: formData,
+      }),
+      invalidatesTags: ['Items'],
+
+    }),
+
+  }),
+});
+
+export const {
+  useGetItemsQuery,
+  useGetItemByIdQuery,
+  useDeleteProductByIdMutation,
+  useUpdateItemByIdMutation,
+  useCreateProductMutation,
+} = itemsApi;
+  
